@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>隨身聽讀 - 離線 PDF 學習資料庫</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 PDF.js 核心庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定義滾動條與觸控優化 */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 朗讀高亮動畫 */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .speaking-indicator {
+            animation: pulse-ring 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 px-4 py-3 flex items-center justify-between shadow-sm">
+        <div class="flex items-center gap-2.5">
+            <button id="backToLibBtn" onclick="switchView('library')" class="hidden p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+                <i class="fa-solid fa-arrow-left text-lg"></i>
+            </button>
+            <div id="headerIcon" class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                <i class="fa-solid fa-headphones-simple"></i>
+            </div>
+            <div>
+                <h1 id="headerTitle" class="font-bold text-base sm:text-lg leading-tight truncate max-w-[200px] sm:max-w-md">隨身聽讀 PDF 庫</h1>
+                <p id="headerSubtitle" class="text-xs text-slate-500 dark:text-slate-400">離線資料庫 • 支援語音朗讀</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- 深色模式切換 (適合夜間乘車閱讀) -->
+            <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-amber-400 hover:opacity-80 transition" title="切換夜間模式">
+                <i id="themeIcon" class="fa-solid fa-moon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 全域提示訊息框 (取代 alert) -->
+    <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+        <div class="bg-slate-800 dark:bg-slate-700 text-white px-4 py-2.5 rounded-full shadow-lg text-sm font-medium flex items-center gap-2">
+            <i id="toastIcon" class="fa-solid fa-circle-info text-indigo-400"></i>
+            <span id="toastMsg">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- ==================== 視圖 1：離線資料庫 (Library View) ==================== -->
+    <main id="libraryView" class="flex-1 max-w-3xl w-full mx-auto p-4 pb-24">
+        
+        <!-- 狀態與容量資訊卡 -->
+        <div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl p-5 text-white shadow-lg mb-6">
+            <div class="flex justify-between items-start mb-3">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-xs font-medium backdrop-blur-sm mb-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span> 本機離線資料庫已就緒
+                    </span>
+                    <h2 class="text-xl font-bold">我的車上學習書櫃</h2>
+                </div>
+                <div class="text-right">
+                    <div class="text-2xl font-bold" id="totalBooksCount">0</div>
+                    <div class="text-xs text-indigo-200">已存文件</div>
+                </div>
+            </div>
+            <p class="text-xs sm:text-sm text-indigo-100 leading-relaxed mb-4">
+                匯入的 PDF 會直接儲存在手機瀏覽器內部，無網路環境（如高鐵、捷運隧道、飛航模式）皆可隨時開啟閱讀或語音播放。
+            </p>
+            
+            <!-- 匯入按鈕 -->
+            <label for="pdfUploadInput" class="w-full py-3 px-4 bg-white text-indigo-700 hover:bg-indigo-50 active:scale-[0.99] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer shadow-md transition">
+                <i class="fa-solid fa-file-circle-plus text-lg"></i>
+                <span>匯入 PDF 檔案至離線庫</span>
+            </label>
+            <input type="file" id="pdfUploadInput" accept="application/pdf" multiple class="hidden" onchange="handleFileUpload(event)">
+        </div>
+
+        <!-- 分類標籤篩選 -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-4" id="categoryFilterBar">
+            <button onclick="filterCategory('全部')" class="cat-btn active px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white whitespace-nowrap transition">全部</button>
+            <button onclick="filterCategory('語言學習')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">語言學習</button>
+            <button onclick="filterCategory('專業技術')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">專業技術</button>
+            <button onclick="filterCategory('商業閱讀')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">商業閱讀</button>
+            <button onclick="filterCategory('其他')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">其他</button>
+        </div>
+
+        <!-- 搜尋框 -->
+        <div class="relative mb-5">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="searchInput" oninput="renderBookList()" placeholder="搜尋已儲存的學習文件名稱..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+
+        <!-- 書籍列表容器 -->
+        <div id="bookListContainer" class="space-y-3">
+            <!-- 動態生成書籍卡片 -->
+        </div>
+
+        <!-- 空狀態提示 -->
+        <div id="emptyState" class="hidden text-center py-12 px-4 bg-white dark:bg-slate-800/50 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+            <div class="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-400 text-2xl">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <h3 class="font-bold text-slate-700 dark:text-slate-200 mb-1">資料庫目前是空的</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">點擊上方「匯入 PDF 檔案」，將您的講義、電子書存入手機，隨時隨地離線聽讀！</p>
+        </div>
+    </main>
+
+    <!-- ==================== 視圖 2：閱讀與語音聽讀器 (Reader View) ==================== -->
+    <main id="readerView" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto relative">
+        
+        <!-- 閱讀模式切換列 (原版 PDF 畫面 vs 純文字大字閱讀模式) -->
+        <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 flex items-center justify-between gap-2">
+            <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                <button id="modePdfBtn" onclick="setReaderMode('pdf')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition">
+                    <i class="fa-regular fa-file-pdf mr-1"></i>原版頁面
+                </button>
+                <button id="modeTextBtn" onclick="setReaderMode('text')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
+                    <i class="fa-solid fa-align-left mr-1"></i>純文字(車上易讀)
+                </button>
+            </div>
+
+            <!-- 頁碼控制 -->
+            <div class="flex items-center gap-2 text-sm font-medium">
+                <button onclick="changePage(-1)" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center active:scale-95">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+                <span class="text-xs sm:text-sm whitespace-nowrap">
+                    第 <span id="currentPageNum" class="font-bold text-indigo-600 dark:text-indigo-400">1</span> / <span id="totalPagesNum">1</span> 頁
+                </span>
+                <button onclick="changePage(1)" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center active:scale-95">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 內容顯示區 (可滑動) -->
+        <div id="contentScrollArea" class="flex-1 overflow-y-auto p-3 sm:p-6 pb-48 flex flex-col items-center">
+            
+            <!-- 載入中轉圈 -->
+            <div id="pageLoading" class="hidden my-12 flex flex-col items-center text-slate-400">
+                <i class="fa-solid fa-circle-notch fa-spin text-3xl text-indigo-500 mb-2"></i>
+                <span class="text-xs">正在解析頁面與文字...</span>
+            </div>
+
+            <!-- 模式 A：PDF Canvas 渲染區 -->
+            <div id="pdfCanvasContainer" class="w-full flex justify-center shadow-lg rounded-lg overflow-hidden bg-white">
+                <canvas id="pdfCanvas" class="max-w-full h-auto"></canvas>
+            </div>
+
+            <!-- 模式 B：純文字閱讀區 (適合在晃動的車上看文字 + 同步追蹤語音) -->
+            <div id="textReaderContainer" class="hidden w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-700">
+                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">本頁提取文字內容</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="adjustFontSize(-2)" class="w-7 h-7 rounded bg-slate-100 dark:bg-slate-700 text-xs font-bold">A-</button>
+                        <button onclick="adjustFontSize(2)" class="w-7 h-7 rounded bg-slate-100 dark:bg-slate-700 text-xs font-bold">A+</button>
+                    </div>
+                </div>
+                <div id="extractedTextDisplay" class="leading-relaxed text-slate-700 dark:text-slate-200 space-y-4 text-base sm:text-lg whitespace-pre-line">
+                    <!-- 提取的文字將顯示在這裡 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 底部懸浮語音聽讀控制台 (TTS Player) ==================== -->
+        <div class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-800/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-700 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 py-3">
+            <div class="max-w-3xl mx-auto">
+                
+                <!-- 朗讀進度與狀態提示 -->
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="ttsStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                        <span id="ttsStatusText" class="font-medium truncate max-w-[180px] sm:max-w-xs">準備就緒，點擊播放開始聽讀</span>
+                    </div>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                        <input type="checkbox" id="autoNextPageCheck" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>讀完自動翻頁</span>
+                    </label>
+                </div>
+
+                <!-- 主要控制按鈕列 -->
+                <div class="flex items-center justify-between gap-2">
+                    
+                    <!-- 語速調整按鈕 -->
+                    <button onclick="cycleSpeechRate()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition min-w-[60px]">
+                        <span id="rateDisplay">1.0x</span>
+                    </button>
+
+                    <!-- 播放控制核心 -->
+                    <div class="flex items-center gap-3">
+                        <button onclick="changePage(-1)" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="上一頁">
+                            <i class="fa-solid fa-backward-step"></i>
+                        </button>
+
+                        <button id="playPauseBtn" onclick="toggleSpeech()" class="w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center text-xl active:scale-95 transition">
+                            <i id="playPauseIcon" class="fa-solid fa-play ml-0.5"></i>
+                        </button>
+
+                        <button onclick="stopSpeech()" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="停止朗讀">
+                            <i class="fa-solid fa-stop"></i>
+                        </button>
+
+                        <button onclick="changePage(1)" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="下一頁">
+                            <i class="fa-solid fa-forward-step"></i>
+                        </button>
+                    </div>
+
+                    <!-- 語音設定選單按鈕 -->
+                    <button onclick="toggleVoiceSettings()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition" title="語音與語言設定">
+                        <i class="fa-solid fa-sliders"></i>
+                    </button>
+                </div>
+
+                <!-- 展開式語音設定面板 -->
+                <div id="voiceSettingsPanel" class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block text-slate-500 dark:text-slate-400 mb-1">選擇朗讀語音 (自動偵測裝置語音庫)</label>
+                        <select id="voiceSelect" onchange="onVoiceChange()" class="w-full p-2 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                            <option value="">系統預設語音</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="testVoice()" class="w-full py-2 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-medium border border-indigo-200 dark:border-indigo-800">
+                            <i class="fa-solid fa-volume-high mr-1"></i> 試聽目前語音效果
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 檔案分類與資訊編輯 Modal (匯入時選擇分類) -->
+    <div id="categoryModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 class="font-bold text-lg mb-1">歸檔至學習資料庫</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4" id="modalFileName">檔案名稱.pdf</p>
+            
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">選擇學習分類標籤：</label>
+            <div class="grid grid-cols-2 gap-2 mb-5">
+                <button type="button" onclick="selectUploadCat('語言學習', this)" class="upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">語言學習</button>
+                <button type="button" onclick="selectUploadCat('專業技術', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">專業技術</button>
+                <button type="button" onclick="selectUploadCat('商業閱讀', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">商業閱讀</button>
+                <button type="button" onclick="selectUploadCat('其他', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">其他</button>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="cancelUploadModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-sm font-medium">取消</button>
+                <button onclick="confirmSaveFiles()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold shadow-md">確認存入</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 1. 初始化設定與全域變數 ====================
+        // 設定 PDF.js Worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let db; // IndexedDB 實例
+        const DB_NAME = 'OfflinePDFStudyDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'pdf_books';
+
+        let allBooks = [];
+        let currentCategoryFilter = '全部';
+        let pendingFiles = [];
+        let selectedUploadCategory = '語言學習';
+
+        // 閱讀器狀態
+        let currentBook = null;
+        let pdfDoc = null;
+        let currentPage = 1;
+        let totalPages = 1;
+        let currentPageText = '';
+        let readerMode = 'pdf'; // 'pdf' 或 'text'
+        let textFontSize = 18;
+
+        // 語音朗讀 (TTS) 狀態
+        const synth = window.speechSynthesis;
+        let voices = [];
+        let isSpeaking = false;
+        let isPaused = false;
+        let speechRates = [1.0, 1.25, 1.5, 1.75, 2.0, 0.8];
+        let currentRateIndex = 0;
+        let utteranceQueue = [];
+        let currentUtteranceIndex = 0;
+
+        // ==================== 2. IndexedDB 離線資料庫管理 ====================
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onerror = (e) => {
+                    showToast('瀏覽器不支援離線資料庫或權限受限', 'error');
+                    reject(e);
+                };
+
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    loadBooksFromDB();
+                    resolve(db);
+                };
+
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('category', 'category', { unique: false });
+                        store.createIndex('addedAt', 'addedAt', { unique: false });
+                    }
+                };
+            });
+        }
+
+        // 從 IndexedDB 讀取所有書籍清單 (不含龐大的 binary 以提升列表效能)
+        function loadBooksFromDB() {
+            const transaction = db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.getAll();
+
+            request.onsuccess = () => {
+                allBooks = request.result.sort((a, b) => b.lastReadAt - a.lastReadAt);
+                document.getElementById('totalBooksCount').innerText = allBooks.length;
+                renderBookList();
+            };
+        }
+
+        // 處理檔案選擇
+        function handleFileUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            pendingFiles = files;
+            const fileNameText = files.length === 1 ? files[0].name : `已選擇 ${files.length} 個 PDF 檔案`;
+            document.getElementById('modalFileName').innerText = fileNameText;
+            document.getElementById('categoryModal').classList.remove('hidden');
+            event.target.value = ''; // 重置 input
+        }
+
+        function selectUploadCat(cat, btn) {
+            selectedUploadCategory = cat;
+            document.querySelectorAll('.upload-cat-btn').forEach(b => {
+                b.className = 'upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium';
+            });
+            btn.className = 'upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold';
+        }
+
+        function cancelUploadModal() {
+            pendingFiles = [];
+            document.getElementById('categoryModal').classList.add('hidden');
+        }
+
+        // 確認將 PDF 存入 IndexedDB
+        async function confirmSaveFiles() {
+            document.getElementById('categoryModal').classList.add('hidden');
+            showToast('正在解析並存入離線資料庫...', 'info');
+
+            for (const file of pendingFiles) {
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    // 預先讀取總頁數
+                    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
+                    const pdf = await loadingTask.promise;
+
+                    const bookRecord = {
+                        id: 'book_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                        title: file.name.replace(/\.pdf$/i, ''),
+                        fileSize: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+                        category: selectedUploadCategory,
+                        totalPages: pdf.numPages,
+                        lastPage: 1,
+                        addedAt: Date.now(),
+                        lastReadAt: Date.now(),
+                        data: arrayBuffer // 直接儲存二進位資料供離線使用
+                    };
+
+                    await saveBookToDB(bookRecord);
+                } catch (err) {
+                    console.error('PDF 解析失敗:', err);
+                    showToast(`檔案 ${file.name} 無法解析，請確認是否為有效 PDF`, 'error');
+                }
+            }
+
+            pendingFiles = [];
+            loadBooksFromDB();
+            showToast('已成功儲存至本機離線資料庫！', 'success');
+        }
+
+        function saveBookToDB(record) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.put(record);
+                request.onsuccess = () => resolve();
+                request.onerror = (e) => reject(e);
+            });
+        }
+
+        // 更新閱讀進度
+        function updateBookProgress(bookId, pageNum) {
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const getReq = store.get(bookId);
+
+            getReq.onsuccess = () => {
+                const data = getReq.result;
+                if (data) {
+                    data.lastPage = pageNum;
+                    data.lastReadAt = Date.now();
+                    store.put(data);
+                }
+            };
+        }
+
+        // 刪除書籍 (自定義確認邏輯，避免使用 confirm)
+        let deleteConfirmId = null;
+        function requestDeleteBook(e, id) {
+            e.stopPropagation();
+            if (deleteConfirmId === id) {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                store.delete(id).onsuccess = () => {
+                    deleteConfirmId = null;
+                    loadBooksFromDB();
+                    showToast('已從離線資料庫移除', 'info');
+                };
+            } else {
+                deleteConfirmId = id;
+                showToast('再點一次垃圾桶圖示以確認刪除', 'info');
+                setTimeout(() => {
+                    if (deleteConfirmId === id) deleteConfirmId = null;
+                }, 3000);
+            }
+        }
+
+        // ==================== 3. 書櫃 UI 渲染與篩選 ====================
+        function filterCategory(cat) {
+            currentCategoryFilter = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.innerText === cat) {
+                    btn.className = 'cat-btn active px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white whitespace-nowrap transition';
+                } else {
+                    btn.className = 'cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition';
+                }
+            });
+            renderBookList();
+        }
+
+        function renderBookList() {
+            const container = document.getElementById('bookListContainer');
+            const emptyState = document.getElementById('emptyState');
+            const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+
+            const filtered = allBooks.filter(book => {
+                const matchCat = currentCategoryFilter === '全部' || book.category === currentCategoryFilter;
+                const matchKey = book.title.toLowerCase().includes(keyword);
+                return matchCat && matchKey;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            container.innerHTML = filtered.map(book => {
+                const progress = Math.round((book.lastPage / book.totalPages) * 100);
+                return `
+                <div onclick="openBook('${book.id}')" class="group bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition cursor-pointer flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                        <div class="w-12 h-14 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex flex-col items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-800">
+                            <i class="fa-solid fa-file-pdf text-lg mb-0.5"></i>
+                            <span class="text-[10px] font-bold">${book.totalPages}P</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${book.category}</span>
+                                <span class="text-[11px] text-slate-400">${book.fileSize}</span>
+                            </div>
+                            <h3 class="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate mb-1.5">${book.title}</h3>
+                            <!-- 閱讀進度條 -->
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                    <div class="h-full bg-indigo-600 rounded-full" style="width: ${progress}%"></div>
+                                </div>
+                                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    第 ${book.lastPage}/${book.totalPages} 頁 (${progress}%)
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="openBook('${book.id}', true)" class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white flex items-center justify-center transition" title="直接語音聽讀">
+                            <i class="fa-solid fa-headphones text-sm"></i>
+                        </button>
+                        <button onclick="requestDeleteBook(event, '${book.id}')" class="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center justify-center transition" title="刪除檔案">
+                            <i class="fa-regular fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 4. PDF 閱讀器與文字提取引擎 ====================
+        function switchView(view) {
+            stopSpeech();
+            if (view === 'library') {
+                document.getElementById('libraryView').classList.remove('hidden');
+                document.getElementById('readerView').classList.add('hidden');
+                document.getElementById('backToLibBtn').classList.add('hidden');
+                document.getElementById('headerIcon').classList.remove('hidden');
+                document.getElementById('headerTitle').innerText = '隨身聽讀 PDF 庫';
+                document.getElementById('headerSubtitle').innerText = '離線資料庫 • 支援語音朗讀';
+                loadBooksFromDB(); // 重新整理進度
+            } else {
+                document.getElementById('libraryView').classList.add('hidden');
+                document.getElementById('readerView').classList.remove('hidden');
+                document.getElementById('backToLibBtn').classList.remove('hidden');
+                document.getElementById('headerIcon').classList.add('hidden');
+            }
+        }
+
+        async function openBook(bookId, autoPlayTTS = false) {
+            const transaction = db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.get(bookId);
+
+            request.onsuccess = async () => {
+                currentBook = request.result;
+                if (!currentBook) return;
+
+                switchView('reader');
+                document.getElementById('headerTitle').innerText = currentBook.title;
+                document.getElementById('headerSubtitle').innerText = `${currentBook.category} • 離線閱讀中`;
+
+                try {
+                    const loadingTask = pdfjsLib.getDocument({ data: currentBook.data.slice(0) });
+                    pdfDoc = await loadingTask.promise;
+                    totalPages = pdfDoc.numPages;
+                    currentPage = currentBook.lastPage || 1;
+                    
+                    document.getElementById('totalPagesNum').innerText = totalPages;
+                    await renderPage(currentPage);
+
+                    if (autoPlayTTS) {
+                        setTimeout(() => startSpeech(), 400);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('開啟 PDF 發生錯誤', 'error');
+                }
+            };
+        }
+
+        async function renderPage(num) {
+            if (!pdfDoc) return;
+            document.getElementById('pageLoading').classList.remove('hidden');
+            document.getElementById('currentPageNum').innerText = num;
+            updateBookProgress(currentBook.id, num);
+
+            try {
+                const page = await pdfDoc.getPage(num);
+                
+                // 1. 渲染 Canvas (原版畫面)
+                const canvas = document.getElementById('pdfCanvas');
+                const ctx = canvas.getContext('2d');
+                // 根據螢幕寬度自適應縮放，並支援高解析度 Retina 螢幕
+                const containerWidth = Math.min(window.innerWidth - 32, 800);
+                const unscaledViewport = page.getViewport({ scale: 1 });
+                const scale = (containerWidth / unscaledViewport.width) * (window.devicePixelRatio || 1.5);
+                const viewport = page.getViewport({ scale: scale });
+
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                canvas.style.width = containerWidth + 'px';
+                canvas.style.height = (containerWidth * (unscaledViewport.height / unscaledViewport.width)) + 'px';
+
+                await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+                // 2. 提取純文字 (供車上純文字閱讀與 TTS 語音朗讀)
+                const textContent = await page.getTextContent();
+                currentPageText = cleanExtractedText(textContent.items);
+                
+                const textDisplay = document.getElementById('extractedTextDisplay');
+                if (currentPageText.trim().length > 0) {
+                    textDisplay.innerText = currentPageText;
+                } else {
+                    textDisplay.innerHTML = '<span class="text-slate-400 italic">（此頁面為純圖片或掃描檔，未偵測到可朗讀的內嵌文字。若需語音朗讀，建議使用具備文字層的 PDF。）</span>';
+                }
+
+                document.getElementById('contentScrollArea').scrollTop = 0;
+            } catch (err) {
+                console.error('渲染頁面失敗:', err);
+            } finally {
+                document.getElementById('pageLoading').classList.add('hidden');
+            }
+        }
+
+        // 智慧清理 PDF 提取出來的碎裂文字，讓語音朗讀更流暢自然
+        function cleanExtractedText(items) {
+            let rawText = '';
+            let lastY = null;
+
+            for (const item of items) {
+                const text = item.str;
+                if (!text) continue;
+                const currentY = item.transform[5];
+                
+                // 判斷是否換行 (Y座標差距大於一定閾值)
+                if (lastY !== null && Math.abs(currentY - lastY) > 12) {
+                    rawText += '\n';
+                } else if (rawText.length > 0 && !rawText.endsWith(' ') && !rawText.endsWith('\n')) {
+                    // 英文單字間補空格，中文則直接連接
+                    if (/[a-zA-Z0-9]$/.test(rawText) && /^[a-zA-Z0-9]/.test(text)) {
+                        rawText += ' ';
+                    }
+                }
+                rawText += text;
+                lastY = currentY;
+            }
+            return rawText.replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        function setReaderMode(mode) {
+            readerMode = mode;
+            const pdfContainer = document.getElementById('pdfCanvasContainer');
+            const textContainer = document.getElementById('textReaderContainer');
+            const pdfBtn = document.getElementById('modePdfBtn');
+            const textBtn = document.getElementById('modeTextBtn');
+
+            if (mode === 'pdf') {
+                pdfContainer.classList.remove('hidden');
+                textContainer.classList.add('hidden');
+                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+            } else {
+                pdfContainer.classList.add('hidden');
+                textContainer.classList.remove('hidden');
+                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+            }
+        }
+
+        function adjustFontSize(delta) {
+            textFontSize = Math.max(14, Math.min(32, textFontSize + delta));
+            document.getElementById('extractedTextDisplay').style.fontSize = textFontSize + 'px';
+        }
+
+        async function changePage(delta) {
+            const newPage = currentPage + delta;
+            if (newPage < 1 || newPage > totalPages) {
+                showToast(newPage < 1 ? '已經是第一頁了' : '已經是最後一頁了', 'info');
+                return;
+            }
+            
+            const wasSpeaking = isSpeaking;
+            stopSpeech();
+            currentPage = newPage;
+            await renderPage(currentPage);
+
+            if (wasSpeaking) {
+                startSpeech();
+            }
+        }
+
+        // ==================== 5. 語音朗讀引擎 (Web Speech API TTS) ====================
+        function loadVoices() {
+            voices = synth.getVoices();
+            const voiceSelect = document.getElementById('voiceSelect');
+            if (!voices.length) return;
+
+            // 優先排序台灣繁體中文、中文、英文語音
+            const sortedVoices = [...voices].sort((a, b) => {
+                const score = (v) => {
+                    if (v.lang.includes('zh-TW')) return 1;
+                    if (v.lang.includes('zh')) return 2;
+                    if (v.lang.includes('en')) return 3;
+                    return 4;
+                };
+                return score(a) - score(b);
+            });
+
+            voiceSelect.innerHTML = sortedVoices.map((v, idx) => 
+                `<option value="${v.name}">${v.name} (${v.lang})</option>`
+            ).join('');
+
+            // 預設選取第一個繁體中文語音
+            const twVoice = sortedVoices.find(v => v.lang.includes('zh-TW'));
+            if (twVoice) {
+                voiceSelect.value = twVoice.name;
+            }
+        }
+
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function toggleSpeech() {
+            if (!('speechSynthesis' in window)) {
+                showToast('您的手機瀏覽器不支援語音朗讀功能', 'error');
+                return;
+            }
+
+            if (isSpeaking && !isPaused) {
+                // 暫停
+                synth.pause();
+                isPaused = true;
+                updateTTSUI('paused');
+            } else if (isSpeaking && isPaused) {
+                // 繼續
+                synth.resume();
+                isPaused = false;
+                updateTTSUI('speaking');
+            } else {
+                // 全新開始朗讀
+                startSpeech();
+            }
+        }
+
+        function startSpeech() {
+            if (!currentPageText || currentPageText.trim().length === 0) {
+                showToast('本頁沒有可朗讀的文字內容', 'info');
+                return;
+            }
+
+            synth.cancel(); // 清除殘留佇列
+            
+            // 將長文本按句號、換行符號切分成短句，避免手機瀏覽器朗讀長文時中斷的 Bug
+            const sentences = currentPageText
+                .split(/([。！？.!?\n]+)/)
+                .reduce((acc, cur, idx) => {
+                    if (idx % 2 === 0) {
+                        if (cur.trim()) acc.push(cur.trim());
+                    } else if (acc.length > 0) {
+                        acc[acc.length - 1] += cur;
+                    }
+                    return acc;
+                }, []);
+
+            if (sentences.length === 0) return;
+
+            utteranceQueue = sentences;
+            currentUtteranceIndex = 0;
+            isSpeaking = true;
+            isPaused = false;
+            updateTTSUI('speaking');
+
+            speakNextSentence();
+        }
+
+        function speakNextSentence() {
+            if (!isSpeaking || currentUtteranceIndex >= utteranceQueue.length) {
+                // 本頁朗讀完畢
+                isSpeaking = false;
+                isPaused = false;
+                updateTTSUI('idle');
+
+                // 檢查是否開啟「讀完自動翻頁」
+                const autoNext = document.getElementById('autoNextPageCheck').checked;
+                if (autoNext && currentPage < totalPages) {
+                    setTimeout(async () => {
+                        currentPage++;
+                        await renderPage(currentPage);
+                        startSpeech();
+                    }, 800);
+                } else if (currentPage >= totalPages) {
+                    showToast('全書已朗讀完畢！', 'success');
+                }
+                return;
+            }
+
+            const text = utteranceQueue[currentUtteranceIndex];
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            // 設定選定的語音與語速
+            const selectedVoiceName = document.getElementById('voiceSelect').value;
+            const chosenVoice = voices.find(v => v.name === selectedVoiceName);
+            if (chosenVoice) {
+                utterance.voice = chosenVoice;
+            }
+            utterance.rate = speechRates[currentRateIndex];
+
+            utterance.onend = () => {
+                if (isSpeaking && !isPaused) {
+                    currentUtteranceIndex++;
+                    speakNextSentence();
+                }
+            };
+
+            utterance.onerror = (e) => {
+                if (e.error !== 'interrupted' && e.error !== 'canceled') {
+                    console.error('TTS 錯誤:', e);
+                    currentUtteranceIndex++;
+                    speakNextSentence();
+                }
+            };
+
+            synth.speak(utterance);
+        }
+
+        function stopSpeech() {
+            isSpeaking = false;
+            isPaused = false;
+            synth.cancel();
+            updateTTSUI('idle');
+        }
+
+        function cycleSpeechRate() {
+            currentRateIndex = (currentRateIndex + 1) % speechRates.length;
+            const newRate = speechRates[currentRateIndex];
+            document.getElementById('rateDisplay').innerText = newRate + 'x';
+            
+            // 如果正在播放，重新套用新語速從當前句子繼續
+            if (isSpeaking && !isPaused) {
+                synth.cancel();
+                speakNextSentence();
+            }
+        }
+
+        function updateTTSUI(state) {
+            const icon = document.getElementById('playPauseIcon');
+            const dot = document.getElementById('ttsStatusDot');
+            const statusText = document.getElementById('ttsStatusText');
+
+            if (state === 'speaking') {
+                icon.className = 'fa-solid fa-pause';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 speaking-indicator';
+                statusText.innerText = `正在朗讀第 ${currentPage} 頁 (${speechRates[currentRateIndex]}x)...`;
+            } else if (state === 'paused') {
+                icon.className = 'fa-solid fa-play ml-0.5';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                statusText.innerText = '已暫停朗讀';
+            } else {
+                icon.className = 'fa-solid fa-play ml-0.5';
+                dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+                statusText.innerText = '準備就緒，點擊播放開始聽讀';
+            }
+        }
+
+        function toggleVoiceSettings() {
+            const panel = document.getElementById('voiceSettingsPanel');
+            panel.classList.toggle('hidden');
+        }
+
+        function onVoiceChange() {
+            if (isSpeaking && !isPaused) {
+                synth.cancel();
+                speakNextSentence();
+            }
+        }
+
+        function testVoice() {
+            synth.cancel();
+            const u = new SpeechSynthesisUtterance('你好，這是您的隨身離線學習語音助理。');
+            const selectedVoiceName = document.getElementById('voiceSelect').value;
+            const chosenVoice = voices.find(v => v.name === selectedVoiceName);
+            if (chosenVoice) u.voice = chosenVoice;
+            u.rate = speechRates[currentRateIndex];
+            synth.speak(u);
+        }
+
+        // ==================== 6. 輔助功能 (深色模式與提示框) ====================
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            html.classList.toggle('dark');
+            if (html.classList.contains('dark')) {
+                icon.className = 'fa-solid fa-sun';
+            } else {
+                icon.className = 'fa-solid fa-moon';
+            }
+        }
+
+        let toastTimeout;
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastBox');
+            const msgEl = document.getElementById('toastMsg');
+            const iconEl = document.getElementById('toastIcon');
+
+            msgEl.innerText = msg;
+            if (type === 'success') iconEl.className = 'fa-solid fa-circle-check text-emerald-400';
+            else if (type === 'error') iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400';
+            else iconEl.className = 'fa-solid fa-circle-info text-indigo-400';
+
+            box.classList.remove('opacity-0', '-translate-y-2');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add('opacity-0', '-translate-y-2');
+            }, 2800);
+        }
+
+        // 啟動應用程式
+        window.addEventListener('DOMContentLoaded', () => {
+            initDB();
+            loadVoices();
+        });
+    </script>
+</body>
+</html>
