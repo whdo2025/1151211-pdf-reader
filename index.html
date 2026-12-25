@@ -163,6 +163,9 @@
                 <button id="modePdfBtn" onclick="setReaderMode('pdf')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition">
                     <i class="fa-regular fa-file-pdf mr-1"></i>原版頁面
                 </button>
+                <button id="modeWebBtn" onclick="setReaderMode('web')" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm transition">
+                    <i class="fa-solid fa-globe mr-1"></i>原網頁瀏覽
+                </button>
                 <button id="modeTextBtn" onclick="setReaderMode('text')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition">
                     <i class="fa-solid fa-align-left mr-1"></i>純文字(車上易讀)
                 </button>
@@ -203,62 +206,61 @@
                         <button onclick="adjustFontSize(2)" class="w-7 h-7 rounded bg-slate-100 dark:bg-slate-700 text-xs font-bold">A+</button>
                     </div>
                 </div>
-                <div id="extractedTextDisplay" class="leading-relaxed text-slate-700 dark:text-slate-200 space-y-4 text-base sm:text-lg whitespace-pre-line"></div>
+                <div id="extractedTextDisplay" class="leading-relaxed text-slate-700 dark:text-slate-200 space-y-4 text-base sm:text-lg whitespace-pre-line break-words"></div>
+            </div>
+
+            <!-- 模式 C：內建網頁瀏覽器 (iframe) -->
+            <div id="webFrameContainer" class="hidden w-full max-w-4xl flex flex-col gap-2">
+                <div class="flex items-center justify-between bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3.5 py-2 text-xs">
+                    <span class="text-emerald-700 dark:text-emerald-300 truncate flex-1 mr-2">
+                        <i class="fa-solid fa-circle-info mr-1"></i>若下方網頁顯示空白或被網站封鎖，請點右側按鈕開啟
+                    </span>
+                    <a id="externalWebLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>另開分頁瀏覽
+                    </a>
+                </div>
+                <div class="w-full h-[70vh] min-h-[450px] bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+                    <iframe id="webIframe" class="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                </div>
             </div>
         </div>
 
-        <!-- ==================== 底部懸浮語音聽讀控制台 ==================== -->
-        <div class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-800/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-700 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 py-3">
+        <!-- 底部語音朗讀控制列 (TTS Player Bar) -->
+        <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700 px-4 py-3 shadow-lg">
             <div class="max-w-3xl mx-auto">
-                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-                    <div class="flex items-center gap-2">
-                        <span id="ttsStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
-                        <span id="ttsStatusText" class="font-medium truncate max-w-[180px] sm:max-w-xs">準備就緒，點擊播放開始聽讀</span>
+                <!-- 語音設定面板 (預設隱藏) -->
+                <div id="voiceSettingsPanel" class="hidden mb-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="voiceSelect" class="font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">發音語音：</label>
+                        <select id="voiceSelect" onchange="onVoiceChange()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs max-w-[200px] sm:max-w-xs"></select>
+                        <button onclick="testVoice()" class="px-2.5 py-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold whitespace-nowrap">試聽</button>
                     </div>
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" id="autoNextPageCheck" checked class="rounded text-indigo-600 focus:ring-indigo-500">
-                        <span>讀完自動翻頁</span>
+                    <label class="flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-300">
+                        <input type="checkbox" id="autoNextPageCheck" checked class="w-4 h-4 accent-indigo-600 rounded">
+                        <span>讀完本頁後自動翻到下一頁繼續朗讀</span>
                     </label>
                 </div>
 
-                <div class="flex items-center justify-between gap-2">
-                    <button onclick="cycleSpeechRate()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition min-w-[60px]">
-                        <span id="rateDisplay">1.0x</span>
-                    </button>
+                <div class="flex items-center justify-between gap-3">
+                    <!-- 狀態指示 -->
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span id="ttsStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
+                        <span id="ttsStatusText" class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 truncate">準備就緒，點擊播放開始聽讀</span>
+                    </div>
 
-                    <div class="flex items-center gap-3">
-                        <button onclick="changePage(-1)" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="上一頁">
-                            <i class="fa-solid fa-backward-step"></i>
+                    <!-- 控制按鈕群 -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="cycleSpeechRate()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition" title="切換語速">
+                            <span id="rateDisplay">1x</span>
                         </button>
-
-                        <button id="playPauseBtn" onclick="toggleSpeech()" class="w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center text-xl active:scale-95 transition">
+                        <button onclick="toggleVoiceSettings()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 transition" title="語音設定">
+                            <i class="fa-solid fa-sliders text-sm"></i>
+                        </button>
+                        <button onclick="stopSpeech()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:text-rose-500 transition" title="停止朗讀">
+                            <i class="fa-solid fa-stop text-sm"></i>
+                        </button>
+                        <button onclick="toggleSpeech()" class="w-11 h-11 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center active:scale-95 transition" title="播放/暫停">
                             <i id="playPauseIcon" class="fa-solid fa-play ml-0.5"></i>
-                        </button>
-
-                        <button onclick="stopSpeech()" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="停止朗讀">
-                            <i class="fa-solid fa-stop"></i>
-                        </button>
-
-                        <button onclick="changePage(1)" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition" title="下一頁">
-                            <i class="fa-solid fa-forward-step"></i>
-                        </button>
-                    </div>
-
-                    <button onclick="toggleVoiceSettings()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition" title="語音與語言設定">
-                        <i class="fa-solid fa-sliders"></i>
-                    </button>
-                </div>
-
-                <div id="voiceSettingsPanel" class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                        <label class="block text-slate-500 dark:text-slate-400 mb-1">選擇朗讀語音</label>
-                        <select id="voiceSelect" onchange="onVoiceChange()" class="w-full p-2 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
-                            <option value="">系統預設語音</option>
-                        </select>
-                    </div>
-                    <div class="flex items-end">
-                        <button onclick="testVoice()" class="w-full py-2 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-medium border border-indigo-200 dark:border-indigo-800">
-                            <i class="fa-solid fa-volume-high mr-1"></i> 試聽目前語音效果
                         </button>
                     </div>
                 </div>
@@ -979,14 +981,30 @@
             pdfDoc = null;
             switchView('reader');
             document.getElementById('headerTitle').innerText = currentBook.title;
-            document.getElementById('headerSubtitle').innerText = `${currentBook.category} • 網頁離線文章`;
+            document.getElementById('headerSubtitle').innerText = `${currentBook.category} • 網頁瀏覽與聽讀`;
             
             totalPages = currentBook.totalPages;
             currentPage = Math.min(currentBook.lastPage || 1, totalPages);
             document.getElementById('totalPagesNum').innerText = totalPages;
 
-            setReaderMode('text');
             document.getElementById('modePdfBtn').classList.add('hidden');
+            document.getElementById('modeWebBtn').classList.remove('hidden');
+
+            // 載入內建網頁與外部開啟連結
+            const webUrl = currentBook.fileName || '';
+            const iframe = document.getElementById('webIframe');
+            const extBtn = document.getElementById('externalWebLinkBtn');
+            if (webUrl.startsWith('http')) {
+                iframe.src = webUrl;
+                extBtn.href = webUrl;
+                extBtn.classList.remove('hidden');
+            } else {
+                iframe.src = 'about:blank';
+                extBtn.classList.add('hidden');
+            }
+
+            // 預設打開「原網頁瀏覽」，若使用者點擊耳機圖示聽讀則切到純文字模式
+            setReaderMode(autoPlayTTS ? 'text' : 'web');
 
             await renderPage(currentPage);
             if (autoPlayTTS) {
@@ -998,28 +1016,12 @@
             currentBook = book;
             switchView('reader');
             document.getElementById('modePdfBtn').classList.remove('hidden');
+            document.getElementById('modeWebBtn').classList.add('hidden');
+            document.getElementById('webIframe').src = 'about:blank';
             document.getElementById('headerTitle').innerText = currentBook.title;
             document.getElementById('headerSubtitle').innerText = `${currentBook.category} • ${book.storageMode === 'linked' ? '本機檔案連結' : '離線閱讀中'}`;
 
-            try {
-                if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-                currentBlobUrl = URL.createObjectURL(blobSource);
-
-                const loadingTask = pdfjsLib.getDocument(currentBlobUrl);
-                pdfDoc = await loadingTask.promise;
-                totalPages = pdfDoc.numPages;
-                currentPage = Math.min(currentBook.lastPage || 1, totalPages);
-                
-                document.getElementById('totalPagesNum').innerText = totalPages;
-                await renderPage(currentPage);
-
-                if (autoPlayTTS) {
-                    setTimeout(() => startSpeech(), 400);
-                }
-            } catch (err) {
-                console.error(err);
-                showToast('開啟 PDF 發生錯誤：' + (err.message || '檔案無法讀取'), 'error');
-            }
+            setReaderMode('pdf');
         }
 
         async function renderPage(num) {
@@ -1091,20 +1093,30 @@
         function setReaderMode(mode) {
             readerMode = mode;
             const pdfBtn = document.getElementById('modePdfBtn');
+            const webBtn = document.getElementById('modeWebBtn');
             const textBtn = document.getElementById('modeTextBtn');
             const pdfContainer = document.getElementById('pdfCanvasContainer');
+            const webContainer = document.getElementById('webFrameContainer');
             const textContainer = document.getElementById('textReaderContainer');
+
+            // 先重設所有按鈕與容器狀態
+            pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition' + (pdfBtn.classList.contains('hidden') ? ' hidden' : '');
+            webBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition' + (webBtn.classList.contains('hidden') ? ' hidden' : '');
+            textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+            
+            pdfContainer.classList.add('hidden');
+            webContainer.classList.add('hidden');
+            textContainer.classList.add('hidden');
 
             if (mode === 'pdf') {
                 pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
-                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
                 pdfContainer.classList.remove('hidden');
-                textContainer.classList.add('hidden');
+            } else if (mode === 'web') {
+                webBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm transition';
+                webContainer.classList.remove('hidden');
             } else {
                 textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
-                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
                 textContainer.classList.remove('hidden');
-                pdfContainer.classList.add('hidden');
             }
         }
 
@@ -1117,7 +1129,7 @@
         function loadVoices() {
             voices = synth.getVoices();
             const voiceSelect = document.getElementById('voiceSelect');
-            if (!voices.length) return;
+            if (!voiceSelect || !voices.length) return;
 
             const sortedVoices = [...voices].sort((a, b) => {
                 const score = (v) => {
