@@ -71,7 +71,7 @@
     </header>
 
     <!-- 全域提示訊息框 -->
-    <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2 max-w-[90vw]">
+    <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] pointer-events-none transition-all duration-300 opacity-0 -translate-y-2 max-w-[90vw]">
         <div class="bg-slate-800 dark:bg-slate-700 text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2">
             <i id="toastIcon" class="fa-solid fa-circle-info text-indigo-400 shrink-0"></i>
             <span id="toastMsg" class="break-words">提示訊息</span>
@@ -688,29 +688,38 @@
             const content = document.getElementById('webContentInput').value.trim();
             const category = document.getElementById('webCategorySelect').value;
 
-            if (!content) {
-                showToast('請先點擊「自動擷取」或手動貼上文章內容', 'error');
+            if (!url && !content) {
+                showToast('請至少輸入網頁網址，或貼上文章內容', 'error');
                 return;
             }
 
-            // 將長文章自動切分為「頁」，每頁約 800 字，方便閱讀與進度記憶
-            const pageSize = 800;
-            const webPages = [];
-            let currentIdx = 0;
-            while (currentIdx < content.length) {
-                let endIdx = Math.min(currentIdx + pageSize, content.length);
-                if (endIdx < content.length) {
-                    const lastBreak = Math.max(
-                        content.lastIndexOf('\n', endIdx),
-                        content.lastIndexOf('。', endIdx),
-                        content.lastIndexOf('.', endIdx)
-                    );
-                    if (lastBreak > currentIdx + pageSize * 0.5) {
-                        endIdx = lastBreak + 1;
+            let webPages = [];
+            let fileSizeLabel = '';
+
+            if (content) {
+                // 將長文章自動切分為「頁」，每頁約 800 字，方便閱讀與進度記憶
+                const pageSize = 800;
+                let currentIdx = 0;
+                while (currentIdx < content.length) {
+                    let endIdx = Math.min(currentIdx + pageSize, content.length);
+                    if (endIdx < content.length) {
+                        const lastBreak = Math.max(
+                            content.lastIndexOf('\n', endIdx),
+                            content.lastIndexOf('。', endIdx),
+                            content.lastIndexOf('.', endIdx)
+                        );
+                        if (lastBreak > currentIdx + pageSize * 0.5) {
+                            endIdx = lastBreak + 1;
+                        }
                     }
+                    webPages.push(content.slice(currentIdx, endIdx).trim());
+                    currentIdx = endIdx;
                 }
-                webPages.push(content.slice(currentIdx, endIdx).trim());
-                currentIdx = endIdx;
+                fileSizeLabel = `${content.length} 字`;
+            } else {
+                // 允許純網址書籤儲存（無離線內文）
+                webPages = [`此項目為純網頁書籤連結：\n${url}\n\n（未擷取離線文字內容，您可點擊原網頁網址直接前往瀏覽或測驗。）`];
+                fileSizeLabel = '網頁書籤';
             }
 
             let host = '網頁文章';
@@ -724,7 +733,7 @@
                 fileName: url,
                 folderPath: host,
                 storageMode: 'web',
-                fileSize: `${content.length} 字`,
+                fileSize: fileSizeLabel,
                 category: category,
                 totalPages: webPages.length,
                 lastPage: 1,
@@ -737,7 +746,7 @@
                 await saveBookToDB(bookRecord);
                 closeWebLinkModal();
                 loadBooksFromDB();
-                showToast(`已成功收錄網頁文章（共 ${webPages.length} 頁）！`, 'success');
+                showToast(content ? `已成功收錄網頁文章（共 ${webPages.length} 頁）！` : '已成功儲存為網頁書籤！', 'success');
             } catch (e) {
                 showToast('儲存失敗：' + e.message, 'error');
             }
