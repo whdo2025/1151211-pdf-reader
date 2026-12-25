@@ -100,16 +100,21 @@
                 可選擇<strong>「內存離線」</strong>（隨時直接開啟）或<strong>「資料夾連結」</strong>（零空間佔用，直接讀取手機資料夾內的真實 PDF）。
             </p>
             
-            <!-- 雙模式匯入按鈕區 -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- 三模式匯入按鈕區 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <label for="pdfUploadInput" class="py-3 px-4 bg-white text-indigo-700 hover:bg-indigo-50 active:scale-[0.99] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md transition">
                     <i class="fa-solid fa-file-circle-plus text-base"></i>
-                    <span>匯入 PDF (內存離線)</span>
+                    <span>匯入 PDF (內存)</span>
                 </label>
                 
                 <button onclick="openFolderLinkModal()" class="py-3 px-4 bg-indigo-800/60 hover:bg-indigo-800/80 text-white border border-indigo-400/40 active:scale-[0.99] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md transition">
                     <i class="fa-solid fa-folder-tree text-base text-amber-300"></i>
-                    <span>連結手機資料夾 / 檔案</span>
+                    <span>連結本機資料夾</span>
+                </button>
+
+                <button onclick="openWebLinkModal()" class="py-3 px-4 bg-emerald-600/80 hover:bg-emerald-600 text-white border border-emerald-400/40 active:scale-[0.99] rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md transition">
+                    <i class="fa-solid fa-globe text-base text-emerald-200"></i>
+                    <span>加入網頁連結</span>
                 </button>
             </div>
 
@@ -145,7 +150,7 @@
                 <i class="fa-solid fa-folder-open"></i>
             </div>
             <h3 class="font-bold text-slate-700 dark:text-slate-200 mb-1">資料庫目前是空的</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">您可以直接匯入 PDF，或連結手機資料夾內的 PDF 檔案建立閱讀索引！</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">您可以直接匯入 PDF、連結手機資料夾內的 PDF，或加入網頁文章連結！</p>
         </div>
     </main>
 
@@ -322,6 +327,58 @@
         </div>
     </div>
 
+    <!-- Modal 3：加入網頁連結 / 文章 Modal -->
+    <div id="webLinkModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center gap-2.5 mb-2">
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <i class="fa-solid fa-globe"></i>
+                </div>
+                <h3 class="font-bold text-lg">加入網頁文章連結</h3>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                貼上網址後，系統會嘗試自動擷取正文並<strong>存入離線資料庫</strong>，讓您在車上沒網路也能直接閱讀與聽讀。
+            </p>
+
+            <div class="space-y-3 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">網頁網址 (URL)</label>
+                    <div class="flex gap-2">
+                        <input type="url" id="webUrlInput" placeholder="https://example.com/article" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" onclick="fetchWebContent()" id="fetchWebBtn" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap transition">
+                            自動擷取
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">文章標題</label>
+                    <input type="text" id="webTitleInput" placeholder="擷取後自動填入，也可手動修改" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">文章內容 (若網站防爬蟲，可手動貼上)</label>
+                    <textarea id="webContentInput" rows="4" placeholder="在此貼上要聽讀的網頁純文字內容..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">選擇分類</label>
+                    <select id="webCategorySelect" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm">
+                        <option value="商業閱讀">商業閱讀</option>
+                        <option value="專業技術">專業技術</option>
+                        <option value="語言學習">語言學習</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeWebLinkModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-sm font-medium">取消</button>
+                <button onclick="saveWebArticle()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md">儲存至離線書櫃</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ==================== 1. 初始化設定與全域變數 ====================
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -458,37 +515,36 @@
             document.getElementById('pdfLinkInput').click();
         }
 
-        function handleFileUpload(event, mode) {
-            // 過濾出真正的 PDF 檔案（選取整個資料夾時可能會包含非 PDF 檔案）
-            const files = Array.from(event.target.files).filter(f => 
-                f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-            );
-            
+        // 處理檔案上傳或連結收錄
+        function handleFileUpload(event, mode = 'stored') {
+            const rawFiles = Array.from(event.target.files || []);
+            const files = rawFiles.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
             event.target.value = '';
 
-            if (!files.length) {
-                showToast('所選項目中未找到 PDF 檔案', 'info');
+            if (files.length === 0) {
+                if (rawFiles.length > 0) {
+                    showToast('所選資料夾或檔案中沒有找到 PDF 檔案', 'info');
+                }
                 return;
             }
 
             pendingFiles = files;
             pendingStorageMode = mode;
 
+            document.getElementById('modalActionTitle').innerText = mode === 'linked' ? '建立本機連結索引' : '歸檔至離線資料庫';
             const badge = document.getElementById('modalModeBadge');
             if (mode === 'linked') {
-                badge.innerText = '零空間連結模式';
-                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300';
+                badge.innerText = '本機連結模式';
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700';
             } else {
                 badge.innerText = '內存離線模式';
-                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300';
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700';
             }
 
-            const firstFolder = files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : '';
-            const fileNameText = files.length === 1 
-                ? `${files[0].name} (${(files[0].size / (1024 * 1024)).toFixed(2)} MB)` 
-                : (firstFolder ? `資料夾「${firstFolder}」內共 ${files.length} 個 PDF 檔案` : `已選擇 ${files.length} 個 PDF 檔案`);
-            
-            document.getElementById('modalFileName').innerText = fileNameText;
+            document.getElementById('modalFileName').innerText = files.length === 1 
+                ? files[0].name 
+                : `共選取 ${files.length} 個 PDF 檔案`;
+
             document.getElementById('categoryModal').classList.remove('hidden');
         }
 
@@ -506,66 +562,184 @@
         }
 
         async function confirmSaveFiles() {
-            document.getElementById('categoryModal').classList.add('hidden');
-            const isLinked = pendingStorageMode === 'linked';
-            showToast(isLinked ? '正在建立資料夾索引，請稍候...' : '正在高速串流匯入，請稍候...', 'info');
+            if (pendingFiles.length === 0) return;
+            const filesToProcess = [...pendingFiles];
+            const mode = pendingStorageMode;
+            const category = selectedUploadCategory;
+            cancelUploadModal();
 
+            showToast(`正在處理 ${filesToProcess.length} 個檔案，請稍候...`, 'info');
             let successCount = 0;
 
-            for (const file of pendingFiles) {
+            for (const file of filesToProcess) {
                 let tempUrl = null;
                 try {
                     tempUrl = URL.createObjectURL(file);
                     const loadingTask = pdfjsLib.getDocument(tempUrl);
                     const pdf = await loadingTask.promise;
-                    const numPages = pdf.numPages;
+                    const pageCount = pdf.numPages;
                     await pdf.destroy();
 
-                    const bookId = 'book_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
-                    // 取得資料夾相對路徑（若有）
-                    const relPath = file.webkitRelativePath || '';
-                    const folderName = relPath.includes('/') ? relPath.substring(0, relPath.lastIndexOf('/')) : '';
+                    const bookId = (mode === 'linked' ? 'link_' : 'pdf_') + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+                    const folderPath = file.webkitRelativePath ? file.webkitRelativePath.split('/')[0] : '';
+                    const sizeMB = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
 
-                    const bookRecord = {
+                    const record = {
                         id: bookId,
                         title: file.name.replace(/\.pdf$/i, ''),
                         fileName: file.name,
-                        folderPath: folderName,
-                        storageMode: pendingStorageMode,
-                        fileSize: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
-                        category: selectedUploadCategory,
-                        totalPages: numPages,
+                        folderPath: folderPath,
+                        storageMode: mode,
+                        fileSize: sizeMB,
+                        category: category,
+                        totalPages: pageCount,
                         lastPage: 1,
                         addedAt: Date.now(),
-                        lastReadAt: Date.now(),
-                        // 若為連結模式，不將龐大的 fileBlob 存入 IndexedDB，真正實現零空間佔用！
-                        fileBlob: isLinked ? null : file 
+                        lastReadAt: Date.now()
                     };
 
-                    await saveBookToDB(bookRecord);
-
-                    // 若為連結模式，將目前工作階段的真實 File 指標暫存於記憶體，本次可直接閱讀免重選
-                    if (isLinked) {
+                    if (mode === 'stored') {
+                        record.fileBlob = file;
+                    } else {
                         sessionFileHandles.set(bookId, file);
                     }
 
+                    await saveBookToDB(record);
                     successCount++;
                 } catch (err) {
-                    console.error('收錄失敗:', err);
-                    const reason = err?.name === 'PasswordException' 
-                        ? '此 PDF 設有密碼保護' 
-                        : (err?.message || '格式異常');
-                    showToast(`「${file.name}」收錄失敗：${reason}`, 'error');
+                    console.error('匯入失敗:', file.name, err);
+                    showToast(`「${file.name}」處理失敗：${err.message || '檔案可能受加密保護'}`, 'error');
                 } finally {
                     if (tempUrl) URL.revokeObjectURL(tempUrl);
                 }
             }
 
-            pendingFiles = [];
             if (successCount > 0) {
                 loadBooksFromDB();
                 requestPersistentStorage();
-                showToast(isLinked ? `已建立 ${successCount} 份資料夾連結索引！` : `成功存入 ${successCount} 份離線文件！`, 'success');
+                showToast(`已成功收錄 ${successCount} 份 PDF 文件！`, 'success');
+            }
+        }
+
+        // ==================== 網頁連結擷取與儲存邏輯 ====================
+        function openWebLinkModal() {
+            document.getElementById('webUrlInput').value = '';
+            document.getElementById('webTitleInput').value = '';
+            document.getElementById('webContentInput').value = '';
+            document.getElementById('webLinkModal').classList.remove('hidden');
+        }
+
+        function closeWebLinkModal() {
+            document.getElementById('webLinkModal').classList.add('hidden');
+        }
+
+        async function fetchWebContent() {
+            const url = document.getElementById('webUrlInput').value.trim();
+            if (!url || !url.startsWith('http')) {
+                showToast('請輸入包含 http:// 或 https:// 的完整網址', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('fetchWebBtn');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 擷取中';
+            btn.disabled = true;
+
+            try {
+                // 透過公開 CORS 代理抓取網頁 HTML
+                const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+                const res = await fetch(proxyUrl);
+                if (!res.ok) throw new Error('代理伺服器無回應');
+                const data = await res.json();
+                if (!data.contents) throw new Error('無法讀取該網頁內容');
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(data.contents, 'text/html');
+
+                // 取得標題
+                const title = doc.querySelector('title')?.innerText?.trim() || url;
+                document.getElementById('webTitleInput').value = title;
+
+                // 移除無關標籤（腳本、樣式、導覽列、頁尾）
+                doc.querySelectorAll('script, style, nav, footer, header, aside, noscript, iframe, svg').forEach(el => el.remove());
+
+                // 優先抓取 <article> 或 <main>，否則抓 <body>
+                const mainEl = doc.querySelector('article') || doc.querySelector('main') || doc.body;
+                let text = mainEl.innerText || mainEl.textContent || '';
+                text = text.replace(/\n\s*\n/g, '\n\n').trim();
+
+                if (text.length < 30) {
+                    showToast('該網站內容較少或受保護，建議手動貼上正文', 'info');
+                } else {
+                    document.getElementById('webContentInput').value = text;
+                    showToast('已成功擷取網頁文字！請確認後點擊儲存', 'success');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('自動擷取受阻（可能該網站有防爬蟲），請改用手動複製貼上', 'error');
+            } finally {
+                btn.innerHTML = '自動擷取';
+                btn.disabled = false;
+            }
+        }
+
+        async function saveWebArticle() {
+            const url = document.getElementById('webUrlInput').value.trim();
+            const title = document.getElementById('webTitleInput').value.trim() || url || '未命名網頁文章';
+            const content = document.getElementById('webContentInput').value.trim();
+            const category = document.getElementById('webCategorySelect').value;
+
+            if (!content) {
+                showToast('請先點擊「自動擷取」或手動貼上文章內容', 'error');
+                return;
+            }
+
+            // 將長文章自動切分為「頁」，每頁約 800 字，方便閱讀與進度記憶
+            const pageSize = 800;
+            const webPages = [];
+            let currentIdx = 0;
+            while (currentIdx < content.length) {
+                let endIdx = Math.min(currentIdx + pageSize, content.length);
+                if (endIdx < content.length) {
+                    const lastBreak = Math.max(
+                        content.lastIndexOf('\n', endIdx),
+                        content.lastIndexOf('。', endIdx),
+                        content.lastIndexOf('.', endIdx)
+                    );
+                    if (lastBreak > currentIdx + pageSize * 0.5) {
+                        endIdx = lastBreak + 1;
+                    }
+                }
+                webPages.push(content.slice(currentIdx, endIdx).trim());
+                currentIdx = endIdx;
+            }
+
+            let host = '網頁文章';
+            try {
+                if (url) host = new URL(url).hostname;
+            } catch (e) {}
+
+            const bookRecord = {
+                id: 'web_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                title: title,
+                fileName: url,
+                folderPath: host,
+                storageMode: 'web',
+                fileSize: `${content.length} 字`,
+                category: category,
+                totalPages: webPages.length,
+                lastPage: 1,
+                addedAt: Date.now(),
+                lastReadAt: Date.now(),
+                webPages: webPages
+            };
+
+            try {
+                await saveBookToDB(bookRecord);
+                closeWebLinkModal();
+                loadBooksFromDB();
+                showToast(`已成功收錄網頁文章（共 ${webPages.length} 頁）！`, 'success');
+            } catch (e) {
+                showToast('儲存失敗：' + e.message, 'error');
             }
         }
 
@@ -650,18 +824,31 @@
             container.innerHTML = filtered.map(book => {
                 const progress = Math.round((book.lastPage / book.totalPages) * 100);
                 const isLinked = book.storageMode === 'linked';
+                const isWeb = book.storageMode === 'web';
                 const isHandleReady = !isLinked || sessionFileHandles.has(book.id);
 
-                // 區分「內存離線」與「本機資料夾連結」的視覺徽章
-                const modeBadge = isLinked 
-                    ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-link text-[9px]"></i>${book.folderPath ? book.folderPath : '本機連結'}</span>`
-                    : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">內存離線</span>`;
+                let modeBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">內存離線</span>`;
+                let iconBoxClass = 'bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-800';
+                let iconClass = 'fa-file-pdf';
+                let barColor = 'bg-indigo-600';
+
+                if (isLinked) {
+                    modeBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-link text-[9px]"></i>${book.folderPath ? book.folderPath : '本機連結'}</span>`;
+                    iconBoxClass = 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+                    iconClass = 'fa-folder-open';
+                    barColor = 'bg-amber-500';
+                } else if (isWeb) {
+                    modeBadge = `<span class="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-globe text-[9px]"></i>${book.folderPath || '網頁文章'}</span>`;
+                    iconBoxClass = 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800';
+                    iconClass = 'fa-newspaper';
+                    barColor = 'bg-sky-500';
+                }
 
                 return `
                 <div onclick="openBook('${book.id}')" class="group bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition cursor-pointer flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div class="w-12 h-14 rounded-xl ${isLinked ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800' : 'bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-800'} flex flex-col items-center justify-center shrink-0 border">
-                            <i class="fa-solid ${isLinked ? 'fa-folder-open' : 'fa-file-pdf'} text-lg mb-0.5"></i>
+                        <div class="w-12 h-14 rounded-xl ${iconBoxClass} flex flex-col items-center justify-center shrink-0 border">
+                            <i class="fa-solid ${iconClass} text-lg mb-0.5"></i>
                             <span class="text-[10px] font-bold">${book.totalPages}P</span>
                         </div>
                         <div class="min-w-0 flex-1">
@@ -673,17 +860,17 @@
                             <h3 class="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate mb-1.5">${book.title}</h3>
                             <div class="flex items-center gap-2">
                                 <div class="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                                    <div class="h-full ${isLinked ? 'bg-amber-500' : 'bg-indigo-600'} rounded-full" style="width: ${progress}%"></div>
+                                    <div class="h-full ${barColor} rounded-full" style="width: ${progress}%"></div>
                                 </div>
                                 <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                                    第 ${book.lastPage}/${book.totalPages} 頁 (${progress}%)
+                                    已就緒 • 讀至第 ${book.lastPage}/${book.totalPages} 頁
                                 </span>
                             </div>
                         </div>
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="openBook('${book.id}', true)" class="w-9 h-9 rounded-xl ${isHandleReady ? 'bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300' : 'bg-amber-50 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300'} hover:bg-indigo-600 hover:text-white flex items-center justify-center transition" title="${isHandleReady ? '直接語音聽讀' : '點擊開啟資料夾原檔並聽讀'}">
+                        <button onclick="event.stopPropagation(); openBook('${book.id}', true)" class="w-9 h-9 rounded-xl ${isHandleReady ? 'bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300' : 'bg-amber-50 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300'} hover:bg-indigo-600 hover:text-white flex items-center justify-center transition" title="${isHandleReady ? '直接語音聽讀' : '點擊開啟資料夾原檔並聽讀'}">
                             <i class="fa-solid ${isHandleReady ? 'fa-headphones' : 'fa-folder-open'} text-sm"></i>
                         </button>
                         <button onclick="requestDeleteBook(event, '${book.id}')" class="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center justify-center transition" title="移除紀錄">
@@ -731,21 +918,22 @@
                 const book = request.result;
                 if (!book) return;
 
-                // 檢查是否為「本機資料夾連結模式」
+                if (book.storageMode === 'web') {
+                    launchWebReader(book, autoPlayTTS);
+                    return;
+                }
+
                 if (book.storageMode === 'linked') {
                     const cachedFile = sessionFileHandles.get(bookId);
                     if (cachedFile) {
-                        // 本次工作階段已取得檔案指標，直接開啟！
                         launchReaderWithBlob(book, cachedFile, autoPlayTTS);
                     } else {
-                        // 瀏覽器重啟後沙盒指標已釋放，引導使用者從手機資料夾快速點選原檔掛載
                         relinkingBookId = bookId;
                         relinkingAutoPlay = autoPlayTTS;
                         showToast(`請從資料夾選取「${book.fileName}」以接續第 ${book.lastPage} 頁`, 'info');
                         document.getElementById('relinkSingleInput').click();
                     }
                 } else {
-                    // 內存離線模式，直接從 IndexedDB 讀取 Blob
                     const blobSource = book.fileBlob || new Blob([book.data], { type: 'application/pdf' });
                     launchReaderWithBlob(book, blobSource, autoPlayTTS);
                 }
@@ -758,29 +946,49 @@
             event.target.value = '';
             if (!file || !relinkingBookId) return;
 
-            const targetId = relinkingBookId;
+            const bookId = relinkingBookId;
             const autoPlay = relinkingAutoPlay;
             relinkingBookId = null;
+            relinkingAutoPlay = false;
+
+            sessionFileHandles.set(bookId, file);
 
             const transaction = db.transaction([STORE_NAME], 'readonly');
             const store = transaction.objectStore(STORE_NAME);
-            store.get(targetId).onsuccess = (e) => {
-                const book = e.target.result;
-                if (!book) return;
+            const request = store.get(bookId);
 
-                if (file.name !== book.fileName) {
-                    showToast(`提醒：您選取的「${file.name}」與原紀錄名稱不同，已為您開啟`, 'info');
+            request.onsuccess = () => {
+                const book = request.result;
+                if (book) {
+                    launchReaderWithBlob(book, file, autoPlay);
                 }
-
-                // 記住此檔案指標，本次瀏覽期間不需再選
-                sessionFileHandles.set(targetId, file);
-                launchReaderWithBlob(book, file, autoPlay);
             };
+        }
+
+        async function launchWebReader(book, autoPlayTTS) {
+            currentBook = book;
+            pdfDoc = null;
+            switchView('reader');
+            document.getElementById('headerTitle').innerText = currentBook.title;
+            document.getElementById('headerSubtitle').innerText = `${currentBook.category} • 網頁離線文章`;
+            
+            totalPages = currentBook.totalPages;
+            currentPage = Math.min(currentBook.lastPage || 1, totalPages);
+            document.getElementById('totalPagesNum').innerText = totalPages;
+
+            setReaderMode('text');
+            document.getElementById('modePdfBtn').classList.add('hidden');
+
+            await renderPage(currentPage);
+            if (autoPlayTTS) {
+                setTimeout(() => startSpeech(), 400);
+            }
         }
 
         async function launchReaderWithBlob(book, blobSource, autoPlayTTS) {
             currentBook = book;
             switchView('reader');
+            document.getElementById('modePdfBtn').classList.remove('hidden');
             document.getElementById('headerTitle').innerText = currentBook.title;
             document.getElementById('headerSubtitle').innerText = `${currentBook.category} • ${book.storageMode === 'linked' ? '本機檔案連結' : '離線閱讀中'}`;
 
@@ -806,101 +1014,61 @@
         }
 
         async function renderPage(num) {
-            if (!pdfDoc) return;
+            if (!currentBook) return;
             document.getElementById('pageLoading').classList.remove('hidden');
             document.getElementById('currentPageNum').innerText = num;
             updateBookProgress(currentBook.id, num);
 
+            // 若為網頁文章，直接從陣列讀取該頁文字
+            if (currentBook.storageMode === 'web') {
+                currentPageText = (currentBook.webPages && currentBook.webPages[num - 1]) || '';
+                document.getElementById('extractedTextDisplay').innerText = currentPageText || '（本頁無內容）';
+                document.getElementById('contentScrollArea').scrollTop = 0;
+                document.getElementById('pageLoading').classList.add('hidden');
+                return;
+            }
+
+            if (!pdfDoc) {
+                document.getElementById('pageLoading').classList.add('hidden');
+                return;
+            }
+
             try {
                 const page = await pdfDoc.getPage(num);
-                
+
+                // 渲染 PDF Canvas
                 const canvas = document.getElementById('pdfCanvas');
                 const ctx = canvas.getContext('2d');
-                const containerWidth = Math.min(window.innerWidth - 32, 800);
+                const containerWidth = Math.min(document.getElementById('contentScrollArea').clientWidth - 24, 800);
                 const unscaledViewport = page.getViewport({ scale: 1 });
-                const dpr = Math.min(window.devicePixelRatio || 1.5, 2);
-                const scale = (containerWidth / unscaledViewport.width) * dpr;
-                const viewport = page.getViewport({ scale: scale });
+                const scale = containerWidth > 0 ? (containerWidth / unscaledViewport.width) : 1.2;
+                const dpr = window.devicePixelRatio || 1;
+                const viewport = page.getViewport({ scale: scale * Math.min(dpr, 2) });
 
-                canvas.width = viewport.width;
                 canvas.height = viewport.height;
-                canvas.style.width = containerWidth + 'px';
-                canvas.style.height = (containerWidth * (unscaledViewport.height / unscaledViewport.width)) + 'px';
+                canvas.width = viewport.width;
+                canvas.style.width = `${viewport.width / Math.min(dpr, 2)}px`;
+                canvas.style.height = `${viewport.height / Math.min(dpr, 2)}px`;
 
                 await page.render({ canvasContext: ctx, viewport: viewport }).promise;
 
+                // 提取純文字供「純文字模式」與「語音朗讀」使用
                 const textContent = await page.getTextContent();
-                currentPageText = cleanExtractedText(textContent.items);
-                
-                const textDisplay = document.getElementById('extractedTextDisplay');
-                if (currentPageText.trim().length > 0) {
-                    textDisplay.innerText = currentPageText;
-                } else {
-                    textDisplay.innerHTML = '<span class="text-slate-400 italic">（此頁面為純圖片或掃描檔，未偵測到可朗讀的內嵌文字。若需語音朗讀，建議使用具備文字層的 PDF。）</span>';
-                }
-
+                currentPageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+                document.getElementById('extractedTextDisplay').innerText = currentPageText || '（本頁為圖片或掃描內容，無法提取純文字）';
                 document.getElementById('contentScrollArea').scrollTop = 0;
             } catch (err) {
                 console.error('渲染頁面失敗:', err);
+                showToast('頁面解析失敗', 'error');
             } finally {
                 document.getElementById('pageLoading').classList.add('hidden');
             }
         }
 
-        function cleanExtractedText(items) {
-            let rawText = '';
-            let lastY = null;
+        async function changePage(offset) {
+            const newPage = currentPage + offset;
+            if (newPage < 1 || newPage > totalPages) return;
 
-            for (const item of items) {
-                const text = item.str;
-                if (!text) continue;
-                const currentY = item.transform[5];
-                
-                if (lastY !== null && Math.abs(currentY - lastY) > 12) {
-                    rawText += '\n';
-                } else if (rawText.length > 0 && !rawText.endsWith(' ') && !rawText.endsWith('\n')) {
-                    if (/[a-zA-Z0-9]$/.test(rawText) && /^[a-zA-Z0-9]/.test(text)) {
-                        rawText += ' ';
-                    }
-                }
-                rawText += text;
-                lastY = currentY;
-            }
-            return rawText.replace(/\n{3,}/g, '\n\n').trim();
-        }
-
-        function setReaderMode(mode) {
-            readerMode = mode;
-            const pdfContainer = document.getElementById('pdfCanvasContainer');
-            const textContainer = document.getElementById('textReaderContainer');
-            const pdfBtn = document.getElementById('modePdfBtn');
-            const textBtn = document.getElementById('modeTextBtn');
-
-            if (mode === 'pdf') {
-                pdfContainer.classList.remove('hidden');
-                textContainer.classList.add('hidden');
-                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
-                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
-            } else {
-                pdfContainer.classList.add('hidden');
-                textContainer.classList.remove('hidden');
-                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
-                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
-            }
-        }
-
-        function adjustFontSize(delta) {
-            textFontSize = Math.max(14, Math.min(32, textFontSize + delta));
-            document.getElementById('extractedTextDisplay').style.fontSize = textFontSize + 'px';
-        }
-
-        async function changePage(delta) {
-            const newPage = currentPage + delta;
-            if (newPage < 1 || newPage > totalPages) {
-                showToast(newPage < 1 ? '已經是第一頁了' : '已經是最後一頁了', 'info');
-                return;
-            }
-            
             const wasSpeaking = isSpeaking;
             stopSpeech();
             currentPage = newPage;
@@ -909,6 +1077,31 @@
             if (wasSpeaking) {
                 startSpeech();
             }
+        }
+
+        function setReaderMode(mode) {
+            readerMode = mode;
+            const pdfBtn = document.getElementById('modePdfBtn');
+            const textBtn = document.getElementById('modeTextBtn');
+            const pdfContainer = document.getElementById('pdfCanvasContainer');
+            const textContainer = document.getElementById('textReaderContainer');
+
+            if (mode === 'pdf') {
+                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+                pdfContainer.classList.remove('hidden');
+                textContainer.classList.add('hidden');
+            } else {
+                textBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+                pdfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+                textContainer.classList.remove('hidden');
+                pdfContainer.classList.add('hidden');
+            }
+        }
+
+        function adjustFontSize(delta) {
+            textFontSize = Math.max(14, Math.min(32, textFontSize + delta));
+            document.getElementById('extractedTextDisplay').style.fontSize = textFontSize + 'px';
         }
 
         // ==================== 5. 語音朗讀引擎 ====================
