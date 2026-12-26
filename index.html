@@ -129,10 +129,6 @@
         <!-- 分類標籤篩選 -->
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-4" id="categoryFilterBar">
             <button onclick="filterCategory('全部')" class="cat-btn active px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white whitespace-nowrap transition">全部</button>
-            <button onclick="filterCategory('語言學習')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">語言學習</button>
-            <button onclick="filterCategory('專業技術')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">專業技術</button>
-            <button onclick="filterCategory('商業閱讀')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">商業閱讀</button>
-            <button onclick="filterCategory('其他')" class="cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition">其他</button>
         </div>
 
         <!-- 搜尋框 -->
@@ -315,11 +311,13 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 break-all" id="modalFileName">檔案名稱.pdf</p>
             
             <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">選擇學習分類標籤：</label>
-            <div class="grid grid-cols-2 gap-2 mb-5">
-                <button type="button" onclick="selectUploadCat('語言學習', this)" class="upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold">語言學習</button>
-                <button type="button" onclick="selectUploadCat('專業技術', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">專業技術</button>
-                <button type="button" onclick="selectUploadCat('商業閱讀', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">商業閱讀</button>
-                <button type="button" onclick="selectUploadCat('其他', this)" class="upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">其他</button>
+            <div id="uploadCategoryGrid" class="grid grid-cols-2 gap-2 mb-3">
+                <!-- 由 JavaScript 動態渲染 -->
+            </div>
+
+            <!-- 自訂分類輸入框（選擇「其他」時顯示） -->
+            <div id="customUploadCatContainer" class="hidden mb-4">
+                <input type="text" id="customUploadCatInput" placeholder="請輸入自訂分類名稱（例如：證照考試）" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-indigo-400 dark:border-indigo-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
 
             <div class="flex gap-2">
@@ -365,12 +363,17 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">選擇分類</label>
-                    <select id="webCategorySelect" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm">
+                    <select id="webCategorySelect" onchange="toggleWebCustomCat(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm">
                         <option value="商業閱讀">商業閱讀</option>
                         <option value="專業技術">專業技術</option>
                         <option value="語言學習">語言學習</option>
-                        <option value="其他">其他</option>
+                        <option value="其他">其他 (自訂類別)</option>
                     </select>
+                </div>
+
+                <!-- 網頁自訂分類輸入框（選擇「其他」時顯示） -->
+                <div id="customWebCatContainer" class="hidden">
+                    <input type="text" id="customWebCatInput" placeholder="請輸入自訂分類名稱（例如：資安新聞）" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-emerald-400 dark:border-emerald-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 </div>
             </div>
 
@@ -395,6 +398,11 @@
         let pendingFiles = [];
         let pendingStorageMode = 'stored'; // 'stored' (存入DB) 或 'linked' (僅收錄真實檔案連結)
         let selectedUploadCategory = '語言學習';
+
+        // 分類管理設定
+        const DEFAULT_CATEGORIES = ['語言學習', '專業技術', '商業閱讀'];
+        const CUSTOM_CATS_KEY = 'pdf_reader_custom_categories';
+        let customCategories = [];
 
         // 記憶體暫存區：存放本次工作階段已授權的真實 File 物件 (Key: bookId, Value: File)
         const sessionFileHandles = new Map();
@@ -496,9 +504,96 @@
                 } else {
                     allBooks = booksMetadata.sort((a, b) => b.lastReadAt - a.lastReadAt);
                     document.getElementById('totalBooksCount').innerText = allBooks.length;
+                    // 確保現有書籍中的自訂分類也出現在篩選列
+                    allBooks.forEach(b => {
+                        if (b.category) registerCustomCategory(b.category, false);
+                    });
+                    renderCategoryUI();
                     renderBookList();
                 }
             };
+        }
+
+        // ==================== 分類管理（支援自訂類別） ====================
+        function loadCustomCategories() {
+            try {
+                const saved = localStorage.getItem(CUSTOM_CATS_KEY);
+                customCategories = saved ? JSON.parse(saved) : [];
+            } catch (e) {
+                customCategories = [];
+            }
+        }
+
+        function getAllCategories() {
+            const set = new Set([...DEFAULT_CATEGORIES, ...customCategories]);
+            allBooks.forEach(b => {
+                if (b.category && b.category !== '其他') set.add(b.category);
+            });
+            return Array.from(set);
+        }
+
+        function registerCustomCategory(catName, shouldRender = true) {
+            const trimmed = (catName || '').trim();
+            if (!trimmed || trimmed === '全部' || trimmed === '其他' || DEFAULT_CATEGORIES.includes(trimmed)) return;
+            if (!customCategories.includes(trimmed)) {
+                customCategories.push(trimmed);
+                try {
+                    localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(customCategories));
+                } catch (e) {}
+                if (shouldRender) renderCategoryUI();
+            }
+        }
+
+        function renderCategoryUI() {
+            const cats = getAllCategories();
+
+            // 1. 渲染首頁分類篩選列
+            const filterBar = document.getElementById('categoryFilterBar');
+            if (filterBar) {
+                const allBtns = ['全部', ...cats, '其他'];
+                filterBar.innerHTML = allBtns.map(cat => {
+                    const isActive = currentCategoryFilter === cat;
+                    const cls = isActive
+                        ? 'cat-btn active px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white whitespace-nowrap transition'
+                        : 'cat-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition';
+                    return `<button onclick="filterCategory('${cat.replace(/'/g, "\\'")}')" class="${cls}">${cat}</button>`;
+                }).join('');
+            }
+
+            // 2. 渲染 PDF 歸檔 Modal 分類按鈕群
+            const uploadGrid = document.getElementById('uploadCategoryGrid');
+            if (uploadGrid) {
+                const uploadBtns = [...cats, '其他'];
+                uploadGrid.innerHTML = uploadBtns.map(cat => {
+                    const isSelected = selectedUploadCategory === cat;
+                    const cls = isSelected
+                        ? 'upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold truncate'
+                        : 'upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium truncate';
+                    const label = cat === '其他' ? '其他 (自訂類別)' : cat;
+                    return `<button type="button" onclick="selectUploadCat('${cat.replace(/'/g, "\\'")}', this)" class="${cls}">${label}</button>`;
+                }).join('');
+            }
+
+            // 3. 渲染網頁連結 Modal 下拉選單
+            const webSelect = document.getElementById('webCategorySelect');
+            if (webSelect) {
+                const prevVal = webSelect.value;
+                webSelect.innerHTML = cats.map(cat => `<option value="${cat}">${cat}</option>`).join('') +
+                    `<option value="其他">其他 (自訂類別)</option>`;
+                if (prevVal && (cats.includes(prevVal) || prevVal === '其他')) {
+                    webSelect.value = prevVal;
+                }
+            }
+        }
+
+        function toggleWebCustomCat(val) {
+            const container = document.getElementById('customWebCatContainer');
+            if (val === '其他') {
+                container.classList.remove('hidden');
+                document.getElementById('customWebCatInput').focus();
+            } else {
+                container.classList.add('hidden');
+            }
         }
 
         // 資料夾連結 Modal 控制
@@ -547,19 +642,32 @@
                 ? files[0].name 
                 : `共選取 ${files.length} 個 PDF 檔案`;
 
+            document.getElementById('customUploadCatContainer').classList.toggle('hidden', selectedUploadCategory !== '其他');
+            document.getElementById('customUploadCatInput').value = '';
+            renderCategoryUI();
             document.getElementById('categoryModal').classList.remove('hidden');
         }
 
         function selectUploadCat(cat, btn) {
             selectedUploadCategory = cat;
             document.querySelectorAll('.upload-cat-btn').forEach(b => {
-                b.className = 'upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium';
+                b.className = 'upload-cat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium truncate';
             });
-            btn.className = 'upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold';
+            btn.className = 'upload-cat-btn py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold truncate';
+
+            const customContainer = document.getElementById('customUploadCatContainer');
+            if (cat === '其他') {
+                customContainer.classList.remove('hidden');
+                document.getElementById('customUploadCatInput').focus();
+            } else {
+                customContainer.classList.add('hidden');
+            }
         }
 
         function cancelUploadModal() {
             pendingFiles = [];
+            document.getElementById('customUploadCatInput').value = '';
+            document.getElementById('customUploadCatContainer').classList.add('hidden');
             document.getElementById('categoryModal').classList.add('hidden');
         }
 
@@ -567,7 +675,17 @@
             if (pendingFiles.length === 0) return;
             const filesToProcess = [...pendingFiles];
             const mode = pendingStorageMode;
-            const category = selectedUploadCategory;
+            let category = selectedUploadCategory;
+
+            // 若選擇「其他」，讀取自訂分類名稱
+            if (category === '其他') {
+                const customName = document.getElementById('customUploadCatInput').value.trim();
+                if (customName) {
+                    category = customName;
+                    registerCustomCategory(customName);
+                }
+            }
+
             cancelUploadModal();
 
             showToast(`正在處理 ${filesToProcess.length} 個檔案，請稍候...`, 'info');
@@ -628,6 +746,9 @@
             document.getElementById('webUrlInput').value = '';
             document.getElementById('webTitleInput').value = '';
             document.getElementById('webContentInput').value = '';
+            document.getElementById('customWebCatInput').value = '';
+            document.getElementById('customWebCatContainer').classList.add('hidden');
+            renderCategoryUI();
             document.getElementById('webLinkModal').classList.remove('hidden');
         }
 
@@ -688,7 +809,15 @@
             const url = document.getElementById('webUrlInput').value.trim();
             const title = document.getElementById('webTitleInput').value.trim() || url || '未命名網頁文章';
             const content = document.getElementById('webContentInput').value.trim();
-            const category = document.getElementById('webCategorySelect').value;
+            let category = document.getElementById('webCategorySelect').value;
+
+            if (category === '其他') {
+                const customName = document.getElementById('customWebCatInput').value.trim();
+                if (customName) {
+                    category = customName;
+                    registerCustomCategory(customName);
+                }
+            }
 
             if (!url && !content) {
                 showToast('請至少輸入網頁網址，或貼上文章內容', 'error');
@@ -1337,6 +1466,8 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            loadCustomCategories();
+            renderCategoryUI();
             initDB();
             loadVoices();
         });
