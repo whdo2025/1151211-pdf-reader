@@ -216,7 +216,7 @@
                     </a>
                 </div>
                 <div class="w-full h-[70vh] min-h-[450px] bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200 dark:border-slate-700">
-                    <iframe id="webIframe" class="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                    <iframe id="webIframe" class="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
                 </div>
             </div>
         </div>
@@ -1080,29 +1080,33 @@
             };
         }
 
-        // 處理使用者重新點選資料夾原檔後的掛載與自動接續進度
-        function handleRelinkSingleFile(event) {
-            const file = event.target.files[0];
-            event.target.value = '';
-            if (!file || !relinkingBookId) return;
+        // 將一般 YouTube 網址轉換為支援 iframe 嵌入的播放器網址
+        function convertToEmbedUrl(url) {
+            if (!url) return '';
+            try {
+                const parsed = new URL(url);
+                const host = parsed.hostname.replace(/^www\./, '');
+                let videoId = '';
 
-            const bookId = relinkingBookId;
-            const autoPlay = relinkingAutoPlay;
-            relinkingBookId = null;
-            relinkingAutoPlay = false;
-
-            sessionFileHandles.set(bookId, file);
-
-            const transaction = db.transaction([STORE_NAME], 'readonly');
-            const store = transaction.objectStore(STORE_NAME);
-            const request = store.get(bookId);
-
-            request.onsuccess = () => {
-                const book = request.result;
-                if (book) {
-                    launchReaderWithBlob(book, file, autoPlay);
+                if (host === 'youtube.com' || host === 'm.youtube.com') {
+                    if (parsed.pathname === '/watch') {
+                        videoId = parsed.searchParams.get('v');
+                    } else if (parsed.pathname.startsWith('/shorts/')) {
+                        videoId = parsed.pathname.split('/')[2];
+                    } else if (parsed.pathname.startsWith('/live/')) {
+                        videoId = parsed.pathname.split('/')[2];
+                    } else if (parsed.pathname.startsWith('/embed/')) {
+                        return url;
+                    }
+                } else if (host === 'youtu.be') {
+                    videoId = parsed.pathname.slice(1);
                 }
-            };
+
+                if (videoId) {
+                    return `https://www.youtube.com/embed/${videoId}`;
+                }
+            } catch (e) {}
+            return url;
         }
 
         async function launchWebReader(book, autoPlayTTS) {
@@ -1119,12 +1123,12 @@
             document.getElementById('modePdfBtn').classList.add('hidden');
             document.getElementById('modeWebBtn').classList.remove('hidden');
 
-            // 載入內建網頁與外部開啟連結
+            // 載入內建網頁與外部開啟連結（YouTube 網址自動轉為 /embed/ 格式）
             const webUrl = currentBook.fileName || '';
             const iframe = document.getElementById('webIframe');
             const extBtn = document.getElementById('externalWebLinkBtn');
             if (webUrl.startsWith('http')) {
-                iframe.src = webUrl;
+                iframe.src = convertToEmbedUrl(webUrl);
                 extBtn.href = webUrl;
                 extBtn.classList.remove('hidden');
             } else {
