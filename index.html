@@ -1155,6 +1155,64 @@
             document.getElementById('headerSubtitle').innerText = `${currentBook.category} • ${book.storageMode === 'linked' ? '本機檔案連結' : '離線閱讀中'}`;
 
             setReaderMode('pdf');
+            document.getElementById('pageLoading').classList.remove('hidden');
+
+            try {
+                if (pdfDoc) {
+                    await pdfDoc.destroy();
+                    pdfDoc = null;
+                }
+                if (currentBlobUrl) {
+                    URL.revokeObjectURL(currentBlobUrl);
+                    currentBlobUrl = null;
+                }
+
+                currentBlobUrl = URL.createObjectURL(blobSource);
+                const loadingTask = pdfjsLib.getDocument(currentBlobUrl);
+                pdfDoc = await loadingTask.promise;
+
+                totalPages = pdfDoc.numPages;
+                currentPage = Math.min(Math.max(1, currentBook.lastPage || 1), totalPages);
+                document.getElementById('totalPagesNum').innerText = totalPages;
+
+                await renderPage(currentPage);
+
+                if (autoPlayTTS) {
+                    setTimeout(() => startSpeech(), 400);
+                }
+            } catch (err) {
+                console.error('PDF 載入失敗:', err);
+                showToast('PDF 無法開啟：' + (err.message || '檔案可能已損毀或受加密保護'), 'error');
+                document.getElementById('pageLoading').classList.add('hidden');
+            }
+        }
+
+        // 處理重新掛載單一「本機連結」PDF 檔案
+        async function handleRelinkSingleFile(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file || !relinkingBookId) return;
+
+            const bookId = relinkingBookId;
+            const autoPlay = relinkingAutoPlay;
+            relinkingBookId = null;
+            relinkingAutoPlay = false;
+
+            // 將本次授權的真實 File 物件快取在記憶體中，同一次開啟網頁不用再重選
+            sessionFileHandles.set(bookId, file);
+
+            const transaction = db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.get(bookId);
+
+            request.onsuccess = () => {
+                const book = request.result;
+                if (book) {
+                    launchReaderWithBlob(book, file, autoPlay);
+                } else {
+                    showToast('找不到對應的書櫃紀錄', 'error');
+                }
+            };
         }
 
         async function renderPage(num) {
