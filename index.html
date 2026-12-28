@@ -702,6 +702,81 @@
             }
         }
 
+        // ==================== 5. 網頁連結擷取與 YouTube 嵌入轉換 ====================
+        function openWebLinkModal() {
+            document.getElementById('webUrlInput').value = '';
+            document.getElementById('webTitleInput').value = '';
+            document.getElementById('webContentInput').value = '';
+            document.getElementById('webCustomCategoryInput').value = '';
+            document.getElementById('webCustomCategoryInput').classList.add('hidden');
+            document.getElementById('webLinkModal').classList.remove('hidden');
+            document.getElementById('webUrlInput').focus();
+        }
+
+        function closeWebLinkModal() {
+            document.getElementById('webLinkModal').classList.add('hidden');
+        }
+
+        function convertToEmbedUrl(url) {
+            if (!url) return url;
+            try {
+                const u = new URL(url);
+                // 處理 youtu.be/VIDEO_ID
+                if (u.hostname.includes('youtu.be')) {
+                    const id = u.pathname.replace('/', '').split('?')[0];
+                    if (id) return `https://www.youtube.com/embed/${id}`;
+                }
+                // 處理 youtube.com/watch?v=VIDEO_ID 或 shorts / live
+                if (u.hostname.includes('youtube.com')) {
+                    const v = u.searchParams.get('v');
+                    if (v) return `https://www.youtube.com/embed/${v}`;
+                    const shortsMatch = u.pathname.match(/\/shorts\/([^/?]+)/);
+                    if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}`;
+                    const liveMatch = u.pathname.match(/\/live\/([^/?]+)/);
+                    if (liveMatch) return `https://www.youtube.com/embed/${liveMatch[1]}`;
+                }
+            } catch (e) {}
+            return url;
+        }
+
+        async function fetchWebArticleContent() {
+            const url = document.getElementById('webUrlInput').value.trim();
+            if (!url) {
+                showToast('請先輸入網頁網址 (URL)', 'warning');
+                return;
+            }
+            const btn = document.getElementById('fetchWebBtn');
+            btn.disabled = true;
+            btn.textContent = '擷取中...';
+            try {
+                const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+                const res = await fetch(proxyUrl);
+                if (!res.ok) throw new Error('代理伺服器回應異常');
+                const data = await res.json();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(data.contents || '', 'text/html');
+
+                const title = doc.querySelector('title')?.textContent?.trim() || '';
+                doc.querySelectorAll('script, style, nav, footer, header, iframe, noscript').forEach(el => el.remove());
+                const text = (doc.body?.innerText || doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+
+                if (title && !document.getElementById('webTitleInput').value.trim()) {
+                    document.getElementById('webTitleInput').value = title;
+                }
+                if (text.length > 20) {
+                    document.getElementById('webContentInput').value = text;
+                    showToast('已成功擷取網頁正文！', 'success');
+                } else {
+                    showToast('未擷取到足夠文字，可改用手動貼上或直接當書籤儲存', 'warning');
+                }
+            } catch (e) {
+                showToast('自動擷取失敗（網站可能防爬蟲），您仍可直接儲存網址書籤', 'warning');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '自動擷取';
+            }
+        }
+
         function saveWebArticle() {
             const url = document.getElementById('webUrlInput').value.trim();
             let title = document.getElementById('webTitleInput').value.trim();
